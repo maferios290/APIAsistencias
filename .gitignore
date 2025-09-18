@@ -1,0 +1,4 @@
+# Evita cargar entornos virtuales y archivos de caché
+venv/
+__pycache__/
+.env
