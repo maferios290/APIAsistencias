@@ -30,44 +30,41 @@ engine = create_engine(SQLALCHEMY_DATABASE_URL, pool_recycle=3600)
 
 # Base para los modelos
 Base = declarative_base()
-Base.metadata.create_all(bind=engine)
 
 # Sesión de base de datos
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-# Definir el modelo de 'estudiante'
+
 class Estudiante(Base):
     __tablename__ = 'estudiante'
 
     idestudiante = Column(String(45), primary_key=True)
     nombre = Column(String(100))
     apellido = Column(String(100))
-    correoin = Column(String(100))
+    correoins = Column(String(100))  # Aquí debe coincidir con la base
     programa = Column(String(100))
     semestre = Column(Integer)
 
-# Definir el modelo de 'profesor'
+
 class Profesor(Base):
     __tablename__ = 'profesor'
 
-    cedulaprofe = Column(Integer, primary_key=True)
+    cedulaprofe = Column(Integer, primary_key=True)  # Coincide con la base
     nombre = Column(String(100))
     apellido = Column(String(100))
 
-    # Relación con Asignacion (uno a muchos)
     asignaciones = relationship("Asignacion", back_populates="profesor")
 
-# Definir el modelo de 'materias'
+
 class Materia(Base):
     __tablename__ = 'materias'
 
     idmateria = Column(Integer, primary_key=True)
     nombremateria = Column(String(100))
 
-    # Relación con Asignacion (uno a muchos)
     asignaciones = relationship("Asignacion", back_populates="materia")
 
-# Definir el modelo de 'asignacion'
+
 class Asignacion(Base):
     __tablename__ = 'asignacion'
 
@@ -75,17 +72,11 @@ class Asignacion(Base):
     idmateria = Column(Integer, ForeignKey('materias.idmateria'))
     cedulaprofe = Column(Integer, ForeignKey('profesor.cedulaprofe'))
 
-    # Relación bidireccional con 'Materia'
     materia = relationship("Materia", back_populates="asignaciones")
-
-    # Relación bidireccional con 'Profesor'
     profesor = relationship("Profesor", back_populates="asignaciones")
-
-    # Relación con 'Asistencia' (uno a muchos)
     asistencias = relationship("Asistencia", back_populates="asignacion")
 
 
-# Definir el modelo de 'inscripcion'
 class Inscripcion(Base):
     __tablename__ = 'inscripcion'
 
@@ -93,35 +84,34 @@ class Inscripcion(Base):
     idestudiante = Column(String(45), ForeignKey('estudiante.idestudiante'))
     idasignacion = Column(Integer, ForeignKey('asignacion.idasignacion'))
 
-# Definir el modelo de 'asistencias'
+    estudiante = relationship("Estudiante")
+    asignacion = relationship("Asignacion")
+
+
 class Asistencia(Base):
     __tablename__ = 'asistencias'
 
     idasistencia = Column(Integer, primary_key=True)
     idasignacion = Column(Integer, ForeignKey('asignacion.idasignacion'))
     fecha = Column(DateTime, default=datetime.utcnow)
+    idinscripcion = Column(Integer, ForeignKey('inscripcion.idinscripcion'))
 
-    # Relación con 'Asignacion'
     asignacion = relationship("Asignacion", back_populates="asistencias")
+    inscripcion = relationship("Inscripcion")
 
 
-
-# Crear todas las tablas en la base de datos
-Base.metadata.create_all(bind=engine)
-
-# Instanciar la app de FastAPI
 app = FastAPI()
 
-# Crear un modelo para las respuestas de Estudiante
+
 class EstudianteBase(BaseModel):
     idestudiante: str
     nombre: str
     apellido: str
-    correoin: str
+    correoins: str
     programa: str
     semestre: int
 
-# Ruta para obtener todos los estudiantes
+
 @app.get("/estudiantes/")
 def obtener_estudiantes(skip: int = 0, limit: int = 10):
     db = SessionLocal()
@@ -137,7 +127,7 @@ def obtener_estudiantes(skip: int = 0, limit: int = 10):
     finally:
         db.close()
 
-# Ruta para obtener un estudiante por su ID
+
 @app.get("/estudiante/{idestudiante}")
 def obtener_estudiante(idestudiante: str):
     db = SessionLocal()
@@ -156,7 +146,7 @@ def obtener_estudiante(idestudiante: str):
     finally:
         db.close()
 
-# Ruta para agregar un nuevo estudiante
+
 @app.post("/estudiantes/")
 def agregar_estudiante(estudiante: EstudianteBase):
     db = SessionLocal()
@@ -175,7 +165,7 @@ def agregar_estudiante(estudiante: EstudianteBase):
     finally:
         db.close()
 
-# Ruta para obtener todas las materias
+
 @app.get("/materias/")
 def obtener_materias():
     db = SessionLocal()
@@ -191,13 +181,15 @@ def obtener_materias():
     finally:
         db.close()
 
-# Ruta para registrar una asistencia
+
 @app.post("/asistencias/")
-def registrar_asistencia(idasignacion: int, fecha: datetime):
+def registrar_asistencia(idasignacion: int, idinscripcion: int, fecha: datetime = None):
     db = SessionLocal()
-    logger.info(f"Consulta: Registrar asistencia (idasignacion={idasignacion}, fecha={fecha})")
+    if fecha is None:
+        fecha = datetime.utcnow()
+    logger.info(f"Consulta: Registrar asistencia (idasignacion={idasignacion}, idinscripcion={idinscripcion}, fecha={fecha})")
     try:
-        nueva_asistencia = Asistencia(idasignacion=idasignacion, fecha=fecha)
+        nueva_asistencia = Asistencia(idasignacion=idasignacion, idinscripcion=idinscripcion, fecha=fecha)
         db.add(nueva_asistencia)
         db.commit()
         db.refresh(nueva_asistencia)
